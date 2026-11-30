@@ -25,10 +25,10 @@ CUBE_INIT_POS = np.array([-0.02, -0.095, -0.06859], dtype=np.float64)
 TARGET_INIT_POS = np.array([0.045, -0.095, -0.07593], dtype=np.float64)
 SHOULDER_XY = np.array([0.0, -0.0100304], dtype=np.float64)
 # Reachable & camera-visible table region for both red cylinder and green cup
-WORK_X_RANGE = (-0.085, 0.085)
-WORK_Y_RANGE = (-0.145, -0.080)
-WORK_R_RANGE = (0.078, 0.150)
-MIN_OBJ_DIST = 0.045
+WORK_X_RANGE = (-0.070, 0.070)
+WORK_Y_RANGE = (-0.125, -0.075)
+WORK_R_RANGE = (0.075, 0.118)
+MIN_OBJ_DIST = 0.042
 GRIPPER_MIN = 0.0
 GRIPPER_MAX = 0.0127
 

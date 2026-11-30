@@ -177,8 +177,10 @@ outputs/
 *.xml
 *.part
 
-# Local recorded datasets
+# Local recorded datasets (track PotatoArm_Seed_pick)
 datasets/
+!datasets/PotatoArm_Seed_pick/
+!datasets/PotatoArm_Seed_pick/**
 
 # Track PotatoArm_Seed MuJoCo assets (override *.stl, *.urdf, *.xml ignores above)
 !assets/PotatoArm_Seed/
