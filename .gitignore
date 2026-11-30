@@ -178,7 +178,7 @@ outputs/
 *.part
 
 # Local recorded datasets (track PotatoArm_Seed_pick)
-datasets/
+datasets/*
 !datasets/PotatoArm_Seed_pick/
 !datasets/PotatoArm_Seed_pick/**
 
