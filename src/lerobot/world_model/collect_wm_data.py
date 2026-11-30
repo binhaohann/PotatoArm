@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing as mp
+import os
 from pathlib import Path
 import time
 
@@ -72,30 +74,27 @@ def load_act_and_processors(policy_path: str | Path, device: str):
     return policy, preprocessor, postprocessor
 
 
-def collect_episodes(
-    policy_path: str | Path,
-    output_dir: str | Path,
-    num_episodes: int = 60,
-    max_steps: int = 320,
-    noise_arm_std: float = 0.025,
-    noise_grip_std: float = 0.0015,
-    clean_ratio: float = 0.25,
-    probe_ratio: float = 0.20,
-    xml_path: str = "assets/PotatoArm_Seed/scene.xml",
-    device: str = "cuda",
-    seed: int = 42,
-    n_action_steps_override: int | None = None,
-) -> dict:
-    if device == "cuda" and not torch.cuda.is_available():
-        device = "cpu"
+def _collect_episode_chunk(
+    ep_indices: list[int],
+    policy_path: str,
+    output_dir: str,
+    num_episodes: int,
+    max_steps: int,
+    noise_arm_std: float,
+    noise_grip_std: float,
+    clean_ratio: float,
+    probe_ratio: float,
+    xml_path: str,
+    device: str,
+    seed: int,
+    n_action_steps_override: int | None,
+) -> tuple[int, int, int]:
+    if device == "cuda" and torch.cuda.is_available():
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+        torch.backends.cudnn.benchmark = True
 
-    rng = np.random.default_rng(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
-
+    out_path = Path(output_dir)
     policy, preprocessor, postprocessor = load_act_and_processors(policy_path, device)
     if n_action_steps_override is not None:
         policy.config.n_action_steps = n_action_steps_override
@@ -118,14 +117,20 @@ def collect_episodes(
 
     n_clean = int(round(num_episodes * clean_ratio))
     n_probe = int(round(num_episodes * probe_ratio))
+    use_bf16 = device == "cuda" and torch.cuda.is_available() and torch.cuda.is_bf16_supported()
 
-    t0 = time.perf_counter()
     total_frames = 0
     n_success = 0
     n_grasped = 0
+    t0 = time.perf_counter()
 
     try:
-        for ep in range(num_episodes):
+        for local_i, ep in enumerate(ep_indices):
+            ep_seed = seed + ep
+            rng = np.random.default_rng(ep_seed)
+            np.random.seed(ep_seed)
+            torch.manual_seed(ep_seed)
+
             robot.reset_env()
             policy.reset()
 
@@ -162,15 +167,19 @@ def collect_episodes(
                     grasped = True
 
                 batch = preprocessor(obs_to_policy_batch(obs))
-                with torch.no_grad():
-                    act_norm = policy.select_action(batch)
+                with torch.inference_mode():
+                    if use_bf16:
+                        with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                            act_norm = policy.select_action(batch)
+                        act_norm = act_norm.float()
+                    else:
+                        act_norm = policy.select_action(batch)
                 act_tensor = postprocessor(act_norm)
                 act_np = act_tensor.squeeze(0).detach().cpu().numpy().astype(np.float32)
 
                 # Time-correlated OU exploration noise for rich, smooth dynamics coverage
                 if ep_noise_scale > 0.0:
                     ou_noise = 0.75 * ou_noise + 0.25 * rng.normal(0.0, 1.0, size=5).astype(np.float32) * noise_std
-                    # Occasional deliberate gripper open/close perturbation in probe mode
                     if mode == "probe_act" and rng.random() < 0.05:
                         ou_noise[4] = float(rng.choice([-0.004, 0.004]))
                     act_cmd = np.clip(act_np + ou_noise, lo, hi).astype(np.float32)
@@ -202,7 +211,7 @@ def collect_episodes(
             ees.append(robot.data.site_xpos[robot._ee_site_id].copy().astype(np.float32))
             cubes.append(robot.data.qpos[robot._cube_qpos_adr : robot._cube_qpos_adr + 3].copy().astype(np.float32))
 
-            ep_path = output_dir / f"ep_{ep:04d}.npz"
+            ep_path = out_path / f"ep_{ep:04d}.npz"
             np.savez_compressed(
                 ep_path,
                 q=np.stack(qs, axis=0),  # (T+1, 5)
@@ -220,15 +229,89 @@ def collect_episodes(
             total_frames += len(actions)
             n_success += int(success)
             n_grasped += int(grasped)
-            if (ep + 1) % 5 == 0 or ep == num_episodes - 1:
+            if (local_i + 1) % 5 == 0 or local_i == len(ep_indices) - 1:
                 elapsed = time.perf_counter() - t0
                 print(
                     f"[Collect WM] ep {ep + 1:3d}/{num_episodes} | mode={mode:<9s} | "
                     f"steps={len(actions):3d} | grasped={grasped} | success={success} | "
-                    f"total_frames={total_frames} | {elapsed:.1f}s"
+                    f"{elapsed:.1f}s",
+                    flush=True,
                 )
     finally:
         robot.disconnect()
+
+    return total_frames, n_grasped, n_success
+
+
+def collect_episodes(
+    policy_path: str | Path,
+    output_dir: str | Path,
+    num_episodes: int = 60,
+    max_steps: int = 320,
+    noise_arm_std: float = 0.025,
+    noise_grip_std: float = 0.0015,
+    clean_ratio: float = 0.25,
+    probe_ratio: float = 0.20,
+    xml_path: str = "assets/PotatoArm_Seed/scene.xml",
+    device: str = "cuda",
+    seed: int = 42,
+    n_action_steps_override: int | None = None,
+    num_workers: int = 4,
+) -> dict:
+    if device == "cuda" and not torch.cuda.is_available():
+        device = "cpu"
+
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    # Cap workers sensibly based on CPU count & episode count
+    eff_workers = min(max(1, num_workers), num_episodes, max(1, (os.cpu_count() or 1) // 2))
+    t0 = time.perf_counter()
+
+    if eff_workers <= 1:
+        total_frames, n_grasped, n_success = _collect_episode_chunk(
+            list(range(num_episodes)),
+            str(policy_path),
+            str(output_dir),
+            num_episodes,
+            max_steps,
+            noise_arm_std,
+            noise_grip_std,
+            clean_ratio,
+            probe_ratio,
+            xml_path,
+            device,
+            seed,
+            n_action_steps_override,
+        )
+    else:
+        print(f"[Collect WM] Launching {eff_workers} parallel workers for {num_episodes} episodes on {device}...", flush=True)
+        chunks = [list(range(i, num_episodes, eff_workers)) for i in range(eff_workers)]
+        worker_args = [
+            (
+                chunk,
+                str(policy_path),
+                str(output_dir),
+                num_episodes,
+                max_steps,
+                noise_arm_std,
+                noise_grip_std,
+                clean_ratio,
+                probe_ratio,
+                xml_path,
+                device,
+                seed,
+                n_action_steps_override,
+            )
+            for chunk in chunks
+            if chunk
+        ]
+        ctx = mp.get_context("spawn")
+        with ctx.Pool(processes=len(worker_args)) as pool:
+            results = pool.starmap(_collect_episode_chunk, worker_args)
+        total_frames = sum(r[0] for r in results)
+        n_grasped = sum(r[1] for r in results)
+        n_success = sum(r[2] for r in results)
 
     summary = {
         "policy_path": str(policy_path),
@@ -239,7 +322,10 @@ def collect_episodes(
         "seed": seed,
     }
     (output_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(f"[Collect WM] Done! Saved {num_episodes} episodes ({total_frames} frames) to {output_dir}")
+    print(
+        f"[Collect WM] Done in {time.perf_counter() - t0:.1f}s! "
+        f"Saved {num_episodes} episodes ({total_frames} frames, grasped={n_grasped}, success={n_success}) to {output_dir}"
+    )
     return summary
 
 
@@ -259,6 +345,7 @@ def main() -> None:
     parser.add_argument("--device", type=str, default="cuda")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--n_action_steps", type=int, default=None)
+    parser.add_argument("--num_workers", type=int, default=4)
     args = parser.parse_args()
 
     collect_episodes(
@@ -272,6 +359,7 @@ def main() -> None:
         device=args.device,
         seed=args.seed,
         n_action_steps_override=args.n_action_steps,
+        num_workers=args.num_workers,
     )
 
 

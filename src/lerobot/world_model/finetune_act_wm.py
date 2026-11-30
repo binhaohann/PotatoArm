@@ -291,9 +291,9 @@ def finetune_act_with_wm(
     rollout_dir: str | Path,
     output_dir: str | Path,
     steps: int = 800,
-    batch_size: int = 16,
+    batch_size: int = 128,
     rollout_horizon: int = 16,
-    lr: float = 5e-6,
+    lr: float = 1e-5,
     w_anchor: float = 4.0,
     w_task: float = 0.25,
     w_safety: float = 1.0,
@@ -307,6 +307,12 @@ def finetune_act_with_wm(
     if device == "cuda" and not torch.cuda.is_available():
         device = "cpu"
     dev = torch.device(device)
+    use_bf16 = dev.type == "cuda" and torch.cuda.is_bf16_supported()
+    if dev.type == "cuda":
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+        torch.backends.cudnn.benchmark = True
+        torch.set_float32_matmul_precision("high")
 
     torch.manual_seed(seed)
     np.random.seed(seed)
@@ -357,8 +363,21 @@ def finetune_act_with_wm(
 
     # 3. Dataset & DataLoader
     ds = RolloutStateImageDataset(rollout_dir, stride=stride)
-    loader = DataLoader(ds, batch_size=batch_size, shuffle=True, drop_last=len(ds) >= batch_size, num_workers=0)
-    print(f"[FT ACT+WM] Rollout dataset: {len(ds)} frames, K={rollout_horizon}, steps={steps}, lr={lr}")
+    eff_bs = min(batch_size, max(1, len(ds)))
+    dl_workers = 4 if dev.type == "cuda" else 0
+    loader = DataLoader(
+        ds,
+        batch_size=eff_bs,
+        shuffle=True,
+        drop_last=len(ds) >= eff_bs,
+        num_workers=dl_workers,
+        pin_memory=(dev.type == "cuda"),
+        persistent_workers=(dl_workers > 0),
+    )
+    print(
+        f"[FT ACT+WM] Rollout dataset: {len(ds)} frames, bs={eff_bs}, bf16={use_bf16}, "
+        f"K={rollout_horizon}, steps={steps}, lr={lr}"
+    )
 
     optimizer = torch.optim.AdamW(trainable_params, lr=lr, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=steps, eta_min=lr * 0.1)
@@ -382,22 +401,28 @@ def finetune_act_with_wm(
             data_iter = iter(loader)
             batch = next(data_iter)
 
-        wrist = batch["wrist"].to(dev)
-        front = batch["front"].to(dev)
-        q0 = batch["q0"].to(dev)
-        prev_q0 = batch["prev_q0"].to(dev)
-        cube_pos0 = batch["cube_pos0"].to(dev)
-        prev_cube_pos0 = batch["prev_cube_pos0"].to(dev)
-        target_pos = batch["target_pos"].to(dev)
+        wrist = batch["wrist"].to(dev, non_blocking=True)
+        front = batch["front"].to(dev, non_blocking=True)
+        q0 = batch["q0"].to(dev, non_blocking=True)
+        prev_q0 = batch["prev_q0"].to(dev, non_blocking=True)
+        cube_pos0 = batch["cube_pos0"].to(dev, non_blocking=True)
+        prev_cube_pos0 = batch["prev_cube_pos0"].to(dev, non_blocking=True)
+        target_pos = batch["target_pos"].to(dev, non_blocking=True)
 
         batch_norm = norm_stats.normalize_obs(q0, wrist, front)
 
-        # Anchor prediction (frozen original ACT)
-        with torch.no_grad():
-            a_anchor_norm = forward_act_deterministic(anchor_policy, batch_norm)
+        # Anchor prediction (frozen original ACT) & trainable ACT forward in bf16 on Ada/Ampere GPUs
+        if use_bf16:
+            with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                a_anchor_norm = forward_act_deterministic(anchor_policy, batch_norm).float()
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                a_pred_norm = forward_act_deterministic(policy, batch_norm).float()
+        else:
+            with torch.no_grad():
+                a_anchor_norm = forward_act_deterministic(anchor_policy, batch_norm)
+            a_pred_norm = forward_act_deterministic(policy, batch_norm)
 
-        # Trainable ACT deterministic prediction (z=0) WITH gradients
-        a_pred_norm = forward_act_deterministic(policy, batch_norm)  # (B, chunk_size, 5)
+        # Keep physical rollout & loss in float32 for millimeter-level precision
         a_pred_raw = norm_stats.unnormalize_action(a_pred_norm)
 
         # Short-horizon BPTT rollout through frozen Plan A+ ensemble world model
@@ -420,7 +445,7 @@ def finetune_act_with_wm(
 
         total_loss = w_anchor * anchor_loss + wm_loss
 
-        optimizer.zero_grad()
+        optimizer.zero_grad(set_to_none=True)
         total_loss.backward()
         torch.nn.utils.clip_grad_norm_(trainable_params, max_norm=1.0)
         optimizer.step()
@@ -479,9 +504,9 @@ def main() -> None:
         default="outputs/train/act_PotatoArm_Seed_pick_wm_ft/pretrained_model",
     )
     parser.add_argument("--steps", type=int, default=800)
-    parser.add_argument("--batch_size", type=int, default=16)
+    parser.add_argument("--batch_size", type=int, default=128)
     parser.add_argument("--rollout_horizon", type=int, default=16)
-    parser.add_argument("--lr", type=float, default=5e-6)
+    parser.add_argument("--lr", type=float, default=1e-5)
     parser.add_argument("--w_anchor", type=float, default=4.0)
     parser.add_argument("--w_task", type=float, default=0.25)
     parser.add_argument("--w_safety", type=float, default=1.0)

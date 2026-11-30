@@ -118,13 +118,16 @@ def train_world_model(
     horizon: int = 12,
     ensemble_size: int = 4,
     epochs: int = 60,
-    batch_size: int = 256,
-    lr: float = 1e-3,
+    batch_size: int = 2048,
+    lr: float = 2e-3,
     device: str = "cuda",
     seed: int = 42,
 ) -> ResidualWorldModelEnsemble:
     if device == "cuda" and not torch.cuda.is_available():
         device = "cpu"
+    if device == "cuda":
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.set_float32_matmul_precision("high")
 
     torch.manual_seed(seed)
     np.random.seed(seed)
@@ -141,20 +144,30 @@ def train_world_model(
     val_ds = TrajectorySequenceDataset(val_files, horizon=horizon, contact_oversample=0)
     print(
         f"[Train WM] {len(train_files)} train eps ({len(train_ds)} windows), "
-        f"{len(val_files)} val eps ({len(val_ds)} windows), H={horizon}, E={ensemble_size}"
+        f"{len(val_files)} val eps ({len(val_ds)} windows), H={horizon}, E={ensemble_size}, bs={batch_size}"
     )
 
     cfg = WorldModelConfig(xml_path=xml_path, ensemble_size=ensemble_size)
     ensemble = ResidualWorldModelEnsemble(cfg).to(device)
 
-    val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=0)
+    def _materialize_to_device(ds: TrajectorySequenceDataset) -> dict[str, torch.Tensor]:
+        n = len(ds)
+        keys = ("q0", "prev_q0", "cube_pos0", "prev_cube_pos0", "target_pos", "actions", "q_gt", "ee_gt", "cube_gt")
+        bufs: dict[str, list[torch.Tensor]] = {k: [] for k in keys}
+        for i in range(n):
+            item = ds[i]
+            for k in keys:
+                bufs[k].append(item[k])
+        return {k: torch.stack(bufs[k], dim=0).to(device) for k in keys}
+
+    train_gpu = _materialize_to_device(train_ds)
+    val_gpu = _materialize_to_device(val_ds)
+    n_train = len(train_ds)
+    n_val_w = len(val_ds)
 
     t0 = time.perf_counter()
     for m_idx, member in enumerate(ensemble.members):
-        # Independent shuffled loader per ensemble member for diversity
-        gen = torch.Generator().manual_seed(seed + m_idx * 101)
-        train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, generator=gen, num_workers=0)
-
+        gen = torch.Generator(device=device).manual_seed(seed + m_idx * 101)
         optimizer = torch.optim.AdamW(member.parameters(), lr=lr, weight_decay=1e-4)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs, eta_min=lr * 0.05)
 
@@ -163,8 +176,10 @@ def train_world_model(
 
         for epoch in range(1, epochs + 1):
             member.train()
-            for batch in train_loader:
-                batch = {k: v.to(device) for k, v in batch.items()}
+            perm = torch.randperm(n_train, generator=gen, device=device)
+            for start in range(0, n_train, batch_size):
+                idx = perm[start : start + batch_size]
+                batch = {k: v[idx] for k, v in train_gpu.items()}
                 pred = member.rollout(
                     batch["q0"],
                     batch["prev_q0"],
@@ -174,7 +189,7 @@ def train_world_model(
                     batch["actions"],
                 )
                 loss, _ = compute_wm_loss(pred, batch)
-                optimizer.zero_grad()
+                optimizer.zero_grad(set_to_none=True)
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(member.parameters(), 2.0)
                 optimizer.step()
@@ -184,8 +199,8 @@ def train_world_model(
                 member.eval()
                 val_losses, ee_mms, cube_mms = [], [], []
                 with torch.no_grad():
-                    for batch in val_loader:
-                        batch = {k: v.to(device) for k, v in batch.items()}
+                    for start in range(0, n_val_w, batch_size):
+                        batch = {k: v[start : start + batch_size] for k, v in val_gpu.items()}
                         pred = member.rollout(
                             batch["q0"],
                             batch["prev_q0"],
@@ -224,8 +239,8 @@ def main() -> None:
     parser.add_argument("--horizon", type=int, default=12)
     parser.add_argument("--ensemble_size", type=int, default=4)
     parser.add_argument("--epochs", type=int, default=60)
-    parser.add_argument("--batch_size", type=int, default=256)
-    parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument("--batch_size", type=int, default=2048)
+    parser.add_argument("--lr", type=float, default=2e-3)
     parser.add_argument("--device", type=str, default="cuda")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()

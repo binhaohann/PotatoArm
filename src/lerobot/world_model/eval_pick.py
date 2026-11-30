@@ -18,6 +18,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import multiprocessing as mp
+import os
 from pathlib import Path
 import time
 
@@ -31,18 +33,20 @@ from .collect_wm_data import check_cube_in_cup, load_act_and_processors, obs_to_
 from .dynamics_model import FLOOR_Z
 
 
-def evaluate_policy(
-    policy_path: str | Path,
-    num_episodes: int = 20,
-    max_steps: int = 360,
-    xml_path: str = "assets/PotatoArm_Seed/scene.xml",
-    show_viewer: bool = False,
-    device: str = "cuda",
-    seed: int = 1000,
-    n_action_steps_override: int | None = None,
-) -> dict:
-    if device == "cuda" and not torch.cuda.is_available():
-        device = "cpu"
+def _eval_episode_chunk(
+    ep_indices: list[int],
+    policy_path: str,
+    max_steps: int,
+    xml_path: str,
+    show_viewer: bool,
+    device: str,
+    seed: int,
+    n_action_steps_override: int | None,
+) -> tuple[list[bool], list[bool], list[float], list[float], list[int], list[int]]:
+    if device == "cuda" and torch.cuda.is_available():
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+        torch.backends.cudnn.benchmark = True
 
     policy, preprocessor, postprocessor = load_act_and_processors(policy_path, device)
     if n_action_steps_override is not None:
@@ -61,16 +65,16 @@ def evaluate_policy(
     robot = PotatoArmSeed(robot_cfg)
     robot.connect()
 
-    grasped_list = []
-    success_list = []
-    min_xy_err_mm_list = []
-    final_xy_err_mm_list = []
-    table_hit_list = []
-    steps_list = []
+    use_bf16 = device == "cuda" and torch.cuda.is_available() and torch.cuda.is_bf16_supported()
+    grasped_list: list[bool] = []
+    success_list: list[bool] = []
+    min_xy_err_mm_list: list[float] = []
+    final_xy_err_mm_list: list[float] = []
+    table_hit_list: list[int] = []
+    steps_list: list[int] = []
 
-    t0 = time.perf_counter()
     try:
-        for ep in range(num_episodes):
+        for ep in ep_indices:
             # Identical per-episode seed guarantees paired comparison across policies
             np.random.seed(seed + ep)
             robot.reset_env()
@@ -86,8 +90,13 @@ def evaluate_policy(
             for step in range(max_steps):
                 obs = robot.get_observation()
                 batch = preprocessor(obs_to_policy_batch(obs))
-                with torch.no_grad():
-                    act_norm = policy.select_action(batch)
+                with torch.inference_mode():
+                    if use_bf16:
+                        with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                            act_norm = policy.select_action(batch)
+                        act_norm = act_norm.float()
+                    else:
+                        act_norm = policy.select_action(batch)
                 act_raw = postprocessor(act_norm).squeeze(0).detach().cpu().numpy()
 
                 act_dict = {f"{j}.pos": float(act_raw[i]) for i, j in enumerate(POTATO_ARM_SEED_JOINTS)}
@@ -123,6 +132,69 @@ def evaluate_policy(
     finally:
         robot.disconnect()
 
+    return grasped_list, success_list, min_xy_err_mm_list, final_xy_err_mm_list, table_hit_list, steps_list
+
+
+def evaluate_policy(
+    policy_path: str | Path,
+    num_episodes: int = 20,
+    max_steps: int = 360,
+    xml_path: str = "assets/PotatoArm_Seed/scene.xml",
+    show_viewer: bool = False,
+    device: str = "cuda",
+    seed: int = 1000,
+    n_action_steps_override: int | None = None,
+    num_workers: int = 4,
+) -> dict:
+    if device == "cuda" and not torch.cuda.is_available():
+        device = "cpu"
+
+    eff_workers = (
+        1
+        if show_viewer
+        else min(max(1, num_workers), num_episodes, max(1, (os.cpu_count() or 1) // 2))
+    )
+    t0 = time.perf_counter()
+
+    if eff_workers <= 1:
+        grasped_list, success_list, min_xy_err_mm_list, final_xy_err_mm_list, table_hit_list, steps_list = (
+            _eval_episode_chunk(
+                list(range(num_episodes)),
+                str(policy_path),
+                max_steps,
+                xml_path,
+                show_viewer,
+                device,
+                seed,
+                n_action_steps_override,
+            )
+        )
+    else:
+        chunks = [list(range(i, num_episodes, eff_workers)) for i in range(eff_workers)]
+        worker_args = [
+            (
+                chunk,
+                str(policy_path),
+                max_steps,
+                xml_path,
+                False,
+                device,
+                seed,
+                n_action_steps_override,
+            )
+            for chunk in chunks
+            if chunk
+        ]
+        ctx = mp.get_context("spawn")
+        with ctx.Pool(processes=len(worker_args)) as pool:
+            parts = pool.starmap(_eval_episode_chunk, worker_args)
+        grasped_list = [x for p in parts for x in p[0]]
+        success_list = [x for p in parts for x in p[1]]
+        min_xy_err_mm_list = [x for p in parts for x in p[2]]
+        final_xy_err_mm_list = [x for p in parts for x in p[3]]
+        table_hit_list = [x for p in parts for x in p[4]]
+        steps_list = [x for p in parts for x in p[5]]
+
     elapsed = time.perf_counter() - t0
     return {
         "policy_path": str(policy_path),
@@ -151,6 +223,7 @@ def main() -> None:
     parser.add_argument("--device", type=str, default="cuda")
     parser.add_argument("--seed", type=int, default=1000)
     parser.add_argument("--n_action_steps", type=int, default=None)
+    parser.add_argument("--num_workers", type=int, default=4)
     args = parser.parse_args()
 
     results = []
@@ -165,6 +238,7 @@ def main() -> None:
             device=args.device,
             seed=args.seed,
             n_action_steps_override=args.n_action_steps,
+            num_workers=args.num_workers,
         )
         results.append(res)
 

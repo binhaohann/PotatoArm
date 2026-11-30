@@ -38,11 +38,14 @@ def main() -> None:
     parser.add_argument("--collect_episodes", type=int, default=60)
     parser.add_argument("--wm_epochs", type=int, default=60)
     parser.add_argument("--wm_horizon", type=int, default=12)
+    parser.add_argument("--wm_batch_size", type=int, default=2048)
     parser.add_argument("--ensemble_size", type=int, default=4)
     parser.add_argument("--ft_steps", type=int, default=800)
+    parser.add_argument("--ft_batch_size", type=int, default=128)
     parser.add_argument("--ft_horizon", type=int, default=16)
-    parser.add_argument("--ft_lr", type=float, default=5e-6)
+    parser.add_argument("--ft_lr", type=float, default=1e-5)
     parser.add_argument("--eval_episodes", type=int, default=20)
+    parser.add_argument("--num_workers", type=int, default=4)
     parser.add_argument("--device", type=str, default="cuda")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
@@ -66,6 +69,7 @@ def main() -> None:
             xml_path=args.xml_path,
             device=args.device,
             seed=args.seed + r * 100,
+            num_workers=args.num_workers,
         )
 
         train_world_model(
@@ -75,6 +79,7 @@ def main() -> None:
             horizon=args.wm_horizon,
             ensemble_size=args.ensemble_size,
             epochs=args.wm_epochs,
+            batch_size=args.wm_batch_size,
             device=args.device,
             seed=args.seed + r * 100,
         )
@@ -85,6 +90,7 @@ def main() -> None:
             rollout_dir=rollout_dir,
             output_dir=ft_dir,
             steps=args.ft_steps,
+            batch_size=args.ft_batch_size,
             rollout_horizon=args.ft_horizon,
             lr=args.ft_lr,
             device=args.device,
@@ -102,6 +108,7 @@ def main() -> None:
                 xml_path=args.xml_path,
                 device=args.device,
                 seed=1000,
+                num_workers=args.num_workers,
             )
             results.append(res)
 
