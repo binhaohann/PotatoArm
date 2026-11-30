@@ -36,6 +36,8 @@ def main() -> None:
     parser.add_argument("--xml_path", type=str, default="assets/PotatoArm_Seed/scene.xml")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--collect_episodes", type=int, default=60)
+    parser.add_argument("--max_steps", type=int, default=700)
+    parser.add_argument("--n_action_steps", type=int, default=20)
     parser.add_argument("--wm_epochs", type=int, default=60)
     parser.add_argument("--wm_horizon", type=int, default=12)
     parser.add_argument("--wm_batch_size", type=int, default=2048)
@@ -66,9 +68,11 @@ def main() -> None:
             policy_path=current_policy,
             output_dir=rollout_dir,
             num_episodes=args.collect_episodes,
+            max_steps=args.max_steps,
             xml_path=args.xml_path,
             device=args.device,
             seed=args.seed + r * 100,
+            n_action_steps_override=args.n_action_steps,
             num_workers=args.num_workers,
         )
 
@@ -105,9 +109,11 @@ def main() -> None:
             res = evaluate_policy(
                 policy_path=p,
                 num_episodes=args.eval_episodes,
+                max_steps=args.max_steps,
                 xml_path=args.xml_path,
                 device=args.device,
                 seed=1000,
+                n_action_steps_override=args.n_action_steps,
                 num_workers=args.num_workers,
             )
             results.append(res)

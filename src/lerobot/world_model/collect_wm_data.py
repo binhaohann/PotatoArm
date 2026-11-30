@@ -247,15 +247,15 @@ def collect_episodes(
     policy_path: str | Path,
     output_dir: str | Path,
     num_episodes: int = 60,
-    max_steps: int = 320,
-    noise_arm_std: float = 0.025,
-    noise_grip_std: float = 0.0015,
-    clean_ratio: float = 0.25,
-    probe_ratio: float = 0.20,
+    max_steps: int = 700,
+    noise_arm_std: float = 0.015,
+    noise_grip_std: float = 0.0008,
+    clean_ratio: float = 0.45,
+    probe_ratio: float = 0.10,
     xml_path: str = "assets/PotatoArm_Seed/scene.xml",
     device: str = "cuda",
     seed: int = 42,
-    n_action_steps_override: int | None = None,
+    n_action_steps_override: int | None = 20,
     num_workers: int = 4,
 ) -> dict:
     if device == "cuda" and not torch.cuda.is_available():
@@ -338,13 +338,15 @@ def main() -> None:
     )
     parser.add_argument("--output_dir", type=str, default="outputs/world_model/rollout_data")
     parser.add_argument("--num_episodes", type=int, default=60)
-    parser.add_argument("--max_steps", type=int, default=320)
-    parser.add_argument("--noise_arm_std", type=float, default=0.025)
-    parser.add_argument("--noise_grip_std", type=float, default=0.0015)
+    parser.add_argument("--max_steps", type=int, default=700)
+    parser.add_argument("--noise_arm_std", type=float, default=0.015)
+    parser.add_argument("--noise_grip_std", type=float, default=0.0008)
+    parser.add_argument("--clean_ratio", type=float, default=0.45)
+    parser.add_argument("--probe_ratio", type=float, default=0.10)
     parser.add_argument("--xml_path", type=str, default="assets/PotatoArm_Seed/scene.xml")
     parser.add_argument("--device", type=str, default="cuda")
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--n_action_steps", type=int, default=None)
+    parser.add_argument("--n_action_steps", type=int, default=20)
     parser.add_argument("--num_workers", type=int, default=4)
     args = parser.parse_args()
 
@@ -355,6 +357,8 @@ def main() -> None:
         max_steps=args.max_steps,
         noise_arm_std=args.noise_arm_std,
         noise_grip_std=args.noise_grip_std,
+        clean_ratio=args.clean_ratio,
+        probe_ratio=args.probe_ratio,
         xml_path=args.xml_path,
         device=args.device,
         seed=args.seed,
