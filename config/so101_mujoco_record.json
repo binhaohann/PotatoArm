@@ -1,0 +1,21 @@
+{
+  "robot": {
+    "type": "so101_mujoco",
+    "xml_path": "assets/so101_repo/Simulation/SO101/scene_fast.xml",
+    "show_viewer": true,
+    "n_sim_steps": 8
+  },
+  "teleop": {
+    "type": "xbox"
+  },
+  "dataset": {
+    "repo_id": "local/so101_mujoco_pick",
+    "root": "./outputs/so101_mujoco_pick",
+    "single_task": "so101_mujoco_teleop",
+    "num_episodes": 10,
+    "episode_time_s": 30,
+    "reset_time_s": 5,
+    "push_to_hub": false
+  },
+  "display_data": false
+}

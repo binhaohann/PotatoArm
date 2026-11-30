@@ -1,0 +1,85 @@
+<mujoco model="with_gripper">
+  <compiler angle="radian" meshdir="../meshes/"/>
+
+  <asset>
+    <mesh name="Base_Cover" content_type="model/stl" file="Base_Cover.stl"/>
+    <mesh name="Base_Main" content_type="model/stl" file="Base_Main.stl"/>
+    <mesh name="Forearm_Cover" content_type="model/stl" file="Forearm_Cover.stl"/>
+    <mesh name="Forearm_Left" content_type="model/stl" file="Forearm_Left.stl"/>
+    <mesh name="Forearm_Main" content_type="model/stl" file="Forearm_Main.stl"/>
+    <mesh name="Forearm_Right" content_type="model/stl" file="Forearm_Right.stl"/>
+    <mesh name="Gripper_Left" content_type="model/stl" file="Gripper_Left.stl"/>
+    <mesh name="Gripper_Right" content_type="model/stl" file="Gripper_Right.stl"/>
+    <mesh name="Main_Arm_Cover" content_type="model/stl" file="Main_Arm_Cover.stl"/>
+    <mesh name="Main_Arm_Left" content_type="model/stl" file="Main_Arm_Left.stl"/>
+    <mesh name="Main_Arm_Main" content_type="model/stl" file="Main_Arm_Main.stl"/>
+    <mesh name="Main_Arm_Right" content_type="model/stl" file="Main_Arm_Right.stl"/>
+    <mesh name="Shoulder_Base" content_type="model/stl" file="Shoulder_Base.stl"/>
+    <mesh name="Shoulder_Left" content_type="model/stl" file="Shoulder_Left.stl"/>
+    <mesh name="Shoulder_Right" content_type="model/stl" file="Shoulder_Right.stl"/>
+    <mesh name="Shoulder_Ring" content_type="model/stl" file="Shoulder_Ring.stl"/>
+    <mesh name="Wrist_Left" content_type="model/stl" file="Wrist_Left.stl"/>
+    <mesh name="Wrist_Right" content_type="model/stl" file="Wrist_Right.stl"/>
+  </asset>
+
+  <worldbody>
+    <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Base_Cover"/>
+    <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Base_Main"/>
+    <body name="shoulder_ring" pos="0 -0.0100304 -0.0244516">
+      <inertial pos="-0.000511113 -0.020937 0.00274649" quat="-0.114622 0.841929 -0.148133 0.506038" mass="0.02" diaginertia="1.76385e-05 1.70305e-05 9.46826e-06"/>
+      <joint name="dof_shoulder" pos="0 0 0" axis="0 0 -1" range="-1.50261 1.63898" actuatorfrcrange="-1 1"/>
+      <geom pos="-0.000683383 0.0100071 0.02475" quat="0.999419 0 0 0.0340854" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Shoulder_Ring"/>
+      <geom pos="-0.000683383 0.0100071 0.02475" quat="0.999419 0 0 0.0340854" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Shoulder_Right"/>
+      <geom pos="-0.000683383 0.0100071 0.02475" quat="0.999419 0 0 0.0340854" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Shoulder_Left"/>
+      <geom pos="-0.000683383 0.0100071 0.02475" quat="0.999419 0 0 0.0340854" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Shoulder_Base"/>
+      <body name="main_arm_main" pos="0.0204663 0.00139765 0.02475" quat="0.999419 0 0 0.0340854">
+        <inertial pos="-0.0207613 0.0189232 0.000406659" quat="0.59065 0.479108 -0.627357 0.167365" mass="0.02" diaginertia="2.44559e-05 2.11178e-05 7.84545e-06"/>
+        <joint name="dof_main" pos="0 0 0" axis="-1 0 0" range="-3.14159 0" actuatorfrcrange="-1 1"/>
+        <geom pos="-0.02125 0.0100304 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Main_Arm_Main"/>
+        <geom pos="-0.02125 0.0100304 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Main_Arm_Right"/>
+        <geom pos="-0.02125 0.0100304 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Main_Arm_Left"/>
+        <geom pos="-0.02125 0.0100304 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Main_Arm_Cover"/>
+        <body name="forearm_main" pos="0.0085 0.06 0" quat="0.998802 -0.0489351 0 0">
+          <inertial pos="-0.013478 -0.00260521 0.00206237" quat="0.0432409 0.728444 -0.132006 0.670876" mass="0.02" diaginertia="3.58071e-05 3.14568e-05 1.49419e-05"/>
+          <joint name="dof_forearm" pos="0 0 0" axis="1 0 0" range="-3.04368 0.0979094" actuatorfrcrange="-1 1"/>
+          <geom pos="-0.03014 -0.0499696 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Forearm_Main"/>
+          <geom pos="-0.03014 -0.0499696 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Forearm_Left"/>
+          <geom pos="-0.03014 -0.0499696 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Forearm_Cover"/>
+          <geom pos="-0.03014 -0.0499696 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Forearm_Right"/>
+          <body name="wrist_right" pos="-0.05864 -0.0774503 0.035" quat="0.999741 -0.0227758 0 0">
+            <inertial pos="-0.0021398 0.00379318 0.0102848" quat="0.275519 0.855369 0.229851 0.373633" mass="0.01" diaginertia="7.80724e-06 7.80702e-06 2.00006e-06"/>
+            <joint name="dof_wrist" pos="0 0 0" axis="1 0 0" range="-2.22337 0.743687" actuatorfrcrange="-1 1"/>
+            <geom pos="0.028576 0.0274807 -0.035" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Wrist_Right"/>
+            <geom pos="0.028576 0.0274807 -0.035" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Wrist_Left"/>
+            <body name="dof_gripper_right_1_1" pos="0.0241751 -0.0214607 -0.0016617" quat="1 0 0 0">
+              <inertial pos="0 0 0" mass="0.005" diaginertia="1e-06 1e-06 1e-06"/>
+              <joint name="dof_gripper_right_1" pos="0 0 0" axis="-1 0 0" type="slide" range="-10000 10000" actuatorfrcrange="-1 1"/>
+              <body name="dof_gripper_right_1">
+                <inertial pos="0 0 0" mass="0.005" diaginertia="1e-06 1e-06 1e-06"/>
+                <joint name="dof_gripper_right_1_1" pos="0 0 0" axis="0 -0.707107 -0.707107" type="slide" range="-10000 10000" actuatorfrcrange="-1 1"/>
+                <body name="gripper_right">
+                  <inertial pos="0.000320055 0.0016459 -0.0190481" quat="0.666023 0.290042 -0.251511 0.639555" mass="0.005" diaginertia="1.00007e-06 1e-06 9.99925e-07"/>
+                  <joint name="dof_gripper_right_1_2" pos="0 0 0" axis="0 0.707107 -0.707107"/>
+                  <geom pos="0.0105 0.0491914 -0.0334419" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Gripper_Right"/>
+                </body>
+              </body>
+            </body>
+            <body name="dof_gripper_left_1_1" pos="0.0329769 -0.0219178 -0.0021188" quat="1 0 0 0">
+              <inertial pos="0 0 0" mass="0.005" diaginertia="1e-06 1e-06 1e-06"/>
+              <joint name="dof_gripper_left_1" pos="0 0 0" axis="-1 0 0" type="slide" range="-0.0126991 8.56553e-07" actuatorfrcrange="-1 1"/>
+              <body name="dof_gripper_left_1">
+                <inertial pos="0 0 0" mass="0.005" diaginertia="1e-06 1e-06 1e-06"/>
+                <joint name="dof_gripper_left_1_1" pos="0 0 0" axis="0 -0.707107 -0.707107" type="slide" range="-10000 10000" actuatorfrcrange="-1 1"/>
+                <body name="gripper_left">
+                  <inertial pos="-0.000320055 0.0015616 -0.0180495" quat="0.630079 0.274389 -0.265859 0.67604" mass="0.005" diaginertia="1.00007e-06 1e-06 9.99925e-07"/>
+                  <joint name="dof_gripper_left_1_2" pos="0 0 0" axis="0 0.707107 -0.707107"/>
+                  <geom pos="-0.0105 0.0496485 -0.0329847" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Gripper_Left"/>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

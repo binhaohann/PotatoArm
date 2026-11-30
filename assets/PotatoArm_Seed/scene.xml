@@ -1,0 +1,99 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mujoco model="with_gripper">
+  <compiler angle="radian" meshdir="meshes" />
+
+  <option noslip_iterations="5" /><visual><headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0" /><rgba haze="0.15 0.25 0.35 1" /><global azimuth="-90" elevation="-25" /></visual><default><joint damping="0.5" armature="0.01" /></default><asset>
+    <mesh name="Base_Cover" content_type="model/stl" file="Base_Cover.stl" />
+    <mesh name="Base_Main" content_type="model/stl" file="Base_Main.stl" />
+    <mesh name="Forearm_Cover" content_type="model/stl" file="Forearm_Cover.stl" />
+    <mesh name="Forearm_Left" content_type="model/stl" file="Forearm_Left.stl" />
+    <mesh name="Forearm_Main" content_type="model/stl" file="Forearm_Main.stl" />
+    <mesh name="Forearm_Right" content_type="model/stl" file="Forearm_Right.stl" />
+    <mesh name="Gripper_Left" content_type="model/stl" file="Gripper_Left.stl" />
+    <mesh name="Gripper_Right" content_type="model/stl" file="Gripper_Right.stl" />
+    <mesh name="Main_Arm_Cover" content_type="model/stl" file="Main_Arm_Cover.stl" />
+    <mesh name="Main_Arm_Left" content_type="model/stl" file="Main_Arm_Left.stl" />
+    <mesh name="Main_Arm_Main" content_type="model/stl" file="Main_Arm_Main.stl" />
+    <mesh name="Main_Arm_Right" content_type="model/stl" file="Main_Arm_Right.stl" />
+    <mesh name="Shoulder_Base" content_type="model/stl" file="Shoulder_Base.stl" />
+    <mesh name="Shoulder_Left" content_type="model/stl" file="Shoulder_Left.stl" />
+    <mesh name="Shoulder_Right" content_type="model/stl" file="Shoulder_Right.stl" />
+    <mesh name="Shoulder_Ring" content_type="model/stl" file="Shoulder_Ring.stl" />
+    <mesh name="Wrist_Left" content_type="model/stl" file="Wrist_Left.stl" />
+    <mesh name="Wrist_Right" content_type="model/stl" file="Wrist_Right.stl" />
+  <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="3072" /><texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3" markrgb="0.8 0.8 0.8" width="300" height="300" /><material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance="0.2" /></asset>
+
+  <worldbody>
+    <light pos="0 0 2.0" dir="0 0 -1" directional="true" castshadow="false" /><geom name="floor" type="plane" size="0 0 0.05" pos="0 0 -0.07593" material="groundplane" contype="1" conaffinity="3" /><geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Base_Cover" />
+    <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Base_Main" />
+    <body name="shoulder_ring" pos="0 -0.0100304 -0.0244516">
+      <inertial pos="-0.000511113 -0.020937 0.00274649" quat="-0.114622 0.841929 -0.148133 0.506038" mass="0.02" diaginertia="1.76385e-05 1.70305e-05 9.46826e-06" />
+      <joint name="dof_shoulder" pos="0 0 0" axis="0 0 -1" range="-1.50261 1.63898" actuatorfrcrange="-1 1" />
+      <geom pos="-0.000683383 0.0100071 0.02475" quat="0.999419 0 0 0.0340854" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Shoulder_Ring" />
+      <geom pos="-0.000683383 0.0100071 0.02475" quat="0.999419 0 0 0.0340854" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Shoulder_Right" />
+      <geom pos="-0.000683383 0.0100071 0.02475" quat="0.999419 0 0 0.0340854" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Shoulder_Left" />
+      <geom pos="-0.000683383 0.0100071 0.02475" quat="0.999419 0 0 0.0340854" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Shoulder_Base" />
+      <body name="main_arm_main" pos="0.0204663 0.00139765 0.02475" quat="0.999419 0 0 0.0340854">
+        <inertial pos="-0.0207613 0.0189232 0.000406659" quat="0.59065 0.479108 -0.627357 0.167365" mass="0.02" diaginertia="2.44559e-05 2.11178e-05 7.84545e-06" />
+        <joint name="dof_main" pos="0 0 0" axis="-1 0 0" range="-3.14159 0" actuatorfrcrange="-1 1" />
+        <geom pos="-0.02125 0.0100304 0" quat="1 0 0 0" type="mesh" contype="2" conaffinity="1" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Main_Arm_Main" friction="0.6 0.01 0.001" />
+        <geom pos="-0.02125 0.0100304 0" quat="1 0 0 0" type="mesh" contype="2" conaffinity="1" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Main_Arm_Right" friction="0.6 0.01 0.001" />
+        <geom pos="-0.02125 0.0100304 0" quat="1 0 0 0" type="mesh" contype="2" conaffinity="1" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Main_Arm_Left" friction="0.6 0.01 0.001" />
+        <geom pos="-0.02125 0.0100304 0" quat="1 0 0 0" type="mesh" contype="2" conaffinity="1" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Main_Arm_Cover" friction="0.6 0.01 0.001" />
+        <body name="forearm_main" pos="0.0085 0.06 0" quat="0.998802 -0.0489351 0 0">
+          <inertial pos="-0.013478 -0.00260521 0.00206237" quat="0.0432409 0.728444 -0.132006 0.670876" mass="0.02" diaginertia="3.58071e-05 3.14568e-05 1.49419e-05" />
+          <joint name="dof_forearm" pos="0 0 0" axis="1 0 0" range="-3.04368 0.0979094" actuatorfrcrange="-1 1" />
+          <geom pos="-0.03014 -0.0499696 0" quat="1 0 0 0" type="mesh" contype="2" conaffinity="1" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Forearm_Main" friction="0.6 0.01 0.001" />
+          <geom pos="-0.03014 -0.0499696 0" quat="1 0 0 0" type="mesh" contype="2" conaffinity="1" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Forearm_Left" friction="0.6 0.01 0.001" />
+          <geom pos="-0.03014 -0.0499696 0" quat="1 0 0 0" type="mesh" contype="2" conaffinity="1" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Forearm_Cover" friction="0.6 0.01 0.001" />
+          <geom pos="-0.03014 -0.0499696 0" quat="1 0 0 0" type="mesh" contype="2" conaffinity="1" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Forearm_Right" friction="0.6 0.01 0.001" />
+          <body name="wrist_right" pos="-0.05864 -0.0774503 0.035" quat="0.999741 -0.0227758 0 0">
+            <inertial pos="-0.0021398 0.00379318 0.0102848" quat="0.275519 0.855369 0.229851 0.373633" mass="0.01" diaginertia="7.80724e-06 7.80702e-06 2.00006e-06" />
+            <joint name="dof_wrist" pos="0 0 0" axis="1 0 0" range="-2.22337 0.743687" actuatorfrcrange="-1 1" />
+            <geom pos="0.028576 0.0274807 -0.035" type="mesh" contype="2" conaffinity="1" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Wrist_Right" friction="0.6 0.01 0.001" />
+            <geom pos="0.028576 0.0274807 -0.035" type="mesh" contype="2" conaffinity="1" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Wrist_Left" friction="0.6 0.01 0.001" />
+            <body name="dof_gripper_right_1_1" pos="0.0241751 -0.0214607 -0.0016617" quat="1 0 0 0">
+              <inertial pos="0 0 0" mass="0.005" diaginertia="1e-06 1e-06 1e-06" />
+              <joint name="dof_gripper_right_1" pos="0 0 0" axis="-1 0 0" type="slide" range="0.0 0.0127" actuatorfrcrange="-1 1" limited="true" />
+              <body name="dof_gripper_right_1">
+                <inertial pos="0 0 0" mass="0.005" diaginertia="1e-06 1e-06 1e-06" />
+                <body name="gripper_right">
+                  <inertial pos="0.000320055 0.0016459 -0.0190481" quat="0.666023 0.290042 -0.251511 0.639555" mass="0.005" diaginertia="1.00007e-06 1e-06 9.99925e-07" />
+                  <geom pos="0.0105 0.0491914 -0.0334419" quat="1 0 0 0" type="mesh" contype="2" conaffinity="1" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Gripper_Right" friction="1.8 0.05 0.01" condim="4" solref="0.005 1" />
+                </body>
+              </body>
+            </body>
+            <body name="dof_gripper_left_1_1" pos="0.0329769 -0.0219178 -0.0021188" quat="1 0 0 0">
+              <inertial pos="0 0 0" mass="0.005" diaginertia="1e-06 1e-06 1e-06" />
+              <joint name="dof_gripper_left_1" pos="0 0 0" axis="-1 0 0" type="slide" range="-0.0127 0.0" actuatorfrcrange="-1 1" limited="true" />
+              <body name="dof_gripper_left_1">
+                <inertial pos="0 0 0" mass="0.005" diaginertia="1e-06 1e-06 1e-06" />
+                <body name="gripper_left">
+                  <inertial pos="-0.000320055 0.0015616 -0.0180495" quat="0.630079 0.274389 -0.265859 0.67604" mass="0.005" diaginertia="1.00007e-06 1e-06 9.99925e-07" />
+                  <geom pos="-0.0105 0.0496485 -0.0329847" type="mesh" contype="2" conaffinity="1" group="1" density="0" rgba="0.964706 0.964706 0.952941 1" mesh="Gripper_Left" friction="1.8 0.05 0.01" condim="4" solref="0.005 1" />
+                </body>
+              </body>
+            </body>
+          <site name="ee_center" pos="0.0286 -0.0299 -0.0233" size="0.003" rgba="0.2 0.8 1 0" /><camera name="wrist" pos="0.02892 -0.03690 0.02670" xyaxes="-0.9977 0.0545 0.0409 -0.0617 -0.9771 -0.2036" fovy="70" /></body>
+        </body>
+      </body>
+    </body>
+  <camera name="front" pos="0.01 -0.32 0.14" xyaxes="1 0 0 0 0.56 0.83" />
+  <body name="target_cup" mocap="true" pos="0.045 -0.095 -0.07593">
+    <!-- Small green cup: inner radius 10.5mm (2.5mm radial tolerance for 8mm-radius red cylinder), wall thickness 3mm, height 12mm -->
+    <geom name="target_cup_bottom" type="cylinder" size="0.0135 0.001" pos="0 0 0.001" rgba="0.10 0.65 0.22 1.0" contype="1" conaffinity="3" condim="4" friction="1.0 0.01 0.001" solref="0.005 1" />
+    <geom name="target_cup_wall_00" type="box" size="0.0015 0.00365 0.006" pos="0.012000 0.000000 0.006" euler="0 0 0.000000" rgba="0.15 0.85 0.30 1.0" contype="1" conaffinity="3" condim="4" friction="1.0 0.01 0.001" solref="0.005 1" />
+    <geom name="target_cup_wall_01" type="box" size="0.0015 0.00365 0.006" pos="0.010392 0.006000 0.006" euler="0 0 0.523599" rgba="0.15 0.85 0.30 1.0" contype="1" conaffinity="3" condim="4" friction="1.0 0.01 0.001" solref="0.005 1" />
+    <geom name="target_cup_wall_02" type="box" size="0.0015 0.00365 0.006" pos="0.006000 0.010392 0.006" euler="0 0 1.047198" rgba="0.15 0.85 0.30 1.0" contype="1" conaffinity="3" condim="4" friction="1.0 0.01 0.001" solref="0.005 1" />
+    <geom name="target_cup_wall_03" type="box" size="0.0015 0.00365 0.006" pos="0.000000 0.012000 0.006" euler="0 0 1.570796" rgba="0.15 0.85 0.30 1.0" contype="1" conaffinity="3" condim="4" friction="1.0 0.01 0.001" solref="0.005 1" />
+    <geom name="target_cup_wall_04" type="box" size="0.0015 0.00365 0.006" pos="-0.006000 0.010392 0.006" euler="0 0 2.094395" rgba="0.15 0.85 0.30 1.0" contype="1" conaffinity="3" condim="4" friction="1.0 0.01 0.001" solref="0.005 1" />
+    <geom name="target_cup_wall_05" type="box" size="0.0015 0.00365 0.006" pos="-0.010392 0.006000 0.006" euler="0 0 2.617994" rgba="0.15 0.85 0.30 1.0" contype="1" conaffinity="3" condim="4" friction="1.0 0.01 0.001" solref="0.005 1" />
+    <geom name="target_cup_wall_06" type="box" size="0.0015 0.00365 0.006" pos="-0.012000 0.000000 0.006" euler="0 0 3.141593" rgba="0.15 0.85 0.30 1.0" contype="1" conaffinity="3" condim="4" friction="1.0 0.01 0.001" solref="0.005 1" />
+    <geom name="target_cup_wall_07" type="box" size="0.0015 0.00365 0.006" pos="-0.010392 -0.006000 0.006" euler="0 0 3.665191" rgba="0.15 0.85 0.30 1.0" contype="1" conaffinity="3" condim="4" friction="1.0 0.01 0.001" solref="0.005 1" />
+    <geom name="target_cup_wall_08" type="box" size="0.0015 0.00365 0.006" pos="-0.006000 -0.010392 0.006" euler="0 0 4.188790" rgba="0.15 0.85 0.30 1.0" contype="1" conaffinity="3" condim="4" friction="1.0 0.01 0.001" solref="0.005 1" />
+    <geom name="target_cup_wall_09" type="box" size="0.0015 0.00365 0.006" pos="0.000000 -0.012000 0.006" euler="0 0 4.712389" rgba="0.15 0.85 0.30 1.0" contype="1" conaffinity="3" condim="4" friction="1.0 0.01 0.001" solref="0.005 1" />
+    <geom name="target_cup_wall_10" type="box" size="0.0015 0.00365 0.006" pos="0.006000 -0.010392 0.006" euler="0 0 5.235988" rgba="0.15 0.85 0.30 1.0" contype="1" conaffinity="3" condim="4" friction="1.0 0.01 0.001" solref="0.005 1" />
+    <geom name="target_cup_wall_11" type="box" size="0.0015 0.00365 0.006" pos="0.010392 -0.006000 0.006" euler="0 0 5.759587" rgba="0.15 0.85 0.30 1.0" contype="1" conaffinity="3" condim="4" friction="1.0 0.01 0.001" solref="0.005 1" />
+  </body>
+  <body name="push_cube" pos="-0.02 -0.095 -0.06859"><freejoint name="cube_joint" /><geom name="push_cube_geom" type="cylinder" size="0.008 0.00734" mass="0.025" rgba="0.92 0.20 0.20 1.0" friction="1.8 0.05 0.01" contype="1" conaffinity="3" condim="4" solref="0.005 1" /></body></worldbody>
+<actuator><position name="dof_shoulder" joint="dof_shoulder" kp="40" kv="2" ctrlrange="-1.5026 1.639" /><position name="dof_main" joint="dof_main" kp="40" kv="2" ctrlrange="-3.1416 0.0" /><position name="dof_forearm" joint="dof_forearm" kp="40" kv="2" ctrlrange="-3.0437 0.0979" /><position name="dof_wrist" joint="dof_wrist" kp="40" kv="2" ctrlrange="-2.2234 0.7437" /><position name="dof_gripper_left_1" joint="dof_gripper_left_1" kp="300" kv="8" forcerange="-15 15" ctrlrange="-0.0127 0.0" /><position name="dof_gripper_right_1" joint="dof_gripper_right_1" kp="300" kv="8" forcerange="-15 15" ctrlrange="0.0 0.0127" /></actuator><equality><joint name="gripper_symmetry" joint1="dof_gripper_right_1" joint2="dof_gripper_left_1" polycoef="0 -1 0 0 0" solref="0.002 1" /></equality></mujoco>

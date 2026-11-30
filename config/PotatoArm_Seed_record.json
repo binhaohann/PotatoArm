@@ -1,0 +1,35 @@
+{
+  "robot": {
+    "type": "PotatoArm_Seed",
+    "xml_path": "assets/PotatoArm_Seed/scene.xml",
+    "show_viewer": true,
+    "n_sim_steps": 8,
+    "control_mode": "polar",
+    "use_camera": true,
+    "show_hud": true,
+    "camera_width": 160,
+    "camera_height": 120,
+    "randomize_cube": true,
+    "randomize_target": true
+  },
+  "teleop": {
+    "type": "xbox"
+  },
+  "dataset": {
+    "repo_id": "local/PotatoArm_Seed_pick",
+    "root": "./datasets/PotatoArm_Seed_pick",
+    "single_task": "Move the red cube onto the green target",
+    "fps": 20,
+    "num_episodes": 30,
+    "episode_time_s": 86400,
+    "reset_time_s": 1,
+    "streaming_encoding": true,
+    "encoder_threads": 2,
+    "rgb_encoder": {
+      "vcodec": "h264"
+    },
+    "push_to_hub": false
+  },
+  "display_data": false,
+  "play_sounds": false
+}
