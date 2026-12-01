@@ -152,7 +152,18 @@ def _collect_episode_chunk(
 
             target_pos = robot.data.mocap_pos[robot._target_mocap_id].copy().astype(np.float32)
 
-            qs, actions, ees, cubes, wrists, fronts = [], [], [], [], [], []
+            qs, actions, ees, cubes, cube_quats, smoothed_ctrls, mj_qposs, mj_qvels, wrists, fronts = (
+                [],
+                [],
+                [],
+                [],
+                [],
+                [],
+                [],
+                [],
+                [],
+                [],
+            )
             settle_count = 0
             grasped = False
             success = False
@@ -162,6 +173,12 @@ def _collect_episode_chunk(
                 q_now = np.array([obs[f"{j}.pos"] for j in POTATO_ARM_SEED_JOINTS], dtype=np.float32)
                 ee_now = robot.data.site_xpos[robot._ee_site_id].copy().astype(np.float32)
                 cube_now = robot.data.qpos[robot._cube_qpos_adr : robot._cube_qpos_adr + 3].copy().astype(np.float32)
+                cube_quat_now = (
+                    robot.data.qpos[robot._cube_qpos_adr + 3 : robot._cube_qpos_adr + 7].copy().astype(np.float32)
+                )
+                smoothed_ctrl_now = robot._smoothed_ctrl.copy().astype(np.float32)
+                mj_qpos_now = robot.data.qpos.copy().astype(np.float32)
+                mj_qvel_now = robot.data.qvel.copy().astype(np.float32)
 
                 if cube_now[2] > FLOOR_Z + 0.022:
                     grasped = True
@@ -190,6 +207,10 @@ def _collect_episode_chunk(
                 actions.append(act_cmd)
                 ees.append(ee_now)
                 cubes.append(cube_now)
+                cube_quats.append(cube_quat_now)
+                smoothed_ctrls.append(smoothed_ctrl_now)
+                mj_qposs.append(mj_qpos_now)
+                mj_qvels.append(mj_qvel_now)
                 wrists.append(obs["wrist"].astype(np.uint8))
                 fronts.append(obs["front"].astype(np.uint8))
 
@@ -210,6 +231,12 @@ def _collect_episode_chunk(
             qs.append(np.array([obs_end[f"{j}.pos"] for j in POTATO_ARM_SEED_JOINTS], dtype=np.float32))
             ees.append(robot.data.site_xpos[robot._ee_site_id].copy().astype(np.float32))
             cubes.append(robot.data.qpos[robot._cube_qpos_adr : robot._cube_qpos_adr + 3].copy().astype(np.float32))
+            cube_quats.append(
+                robot.data.qpos[robot._cube_qpos_adr + 3 : robot._cube_qpos_adr + 7].copy().astype(np.float32)
+            )
+            smoothed_ctrls.append(robot._smoothed_ctrl.copy().astype(np.float32))
+            mj_qposs.append(robot.data.qpos.copy().astype(np.float32))
+            mj_qvels.append(robot.data.qvel.copy().astype(np.float32))
 
             ep_path = out_path / f"ep_{ep:04d}.npz"
             np.savez_compressed(
@@ -218,6 +245,10 @@ def _collect_episode_chunk(
                 action=np.stack(actions, axis=0),  # (T, 5)
                 ee_pos=np.stack(ees, axis=0),  # (T+1, 3)
                 cube_pos=np.stack(cubes, axis=0),  # (T+1, 3)
+                cube_quat=np.stack(cube_quats, axis=0),  # (T+1, 4) wxyz
+                smoothed_ctrl=np.stack(smoothed_ctrls, axis=0),  # (T+1, 5)
+                mj_qpos=np.stack(mj_qposs, axis=0),  # (T+1, nq)
+                mj_qvel=np.stack(mj_qvels, axis=0),  # (T+1, nv)
                 target_pos=target_pos,  # (3,)
                 wrist_rgb=np.stack(wrists, axis=0),  # (T, H, W, 3)
                 front_rgb=np.stack(fronts, axis=0),  # (T, H, W, 3)
@@ -247,7 +278,7 @@ def collect_episodes(
     policy_path: str | Path,
     output_dir: str | Path,
     num_episodes: int = 60,
-    max_steps: int = 700,
+    max_steps: int = 1000,
     noise_arm_std: float = 0.015,
     noise_grip_std: float = 0.0008,
     clean_ratio: float = 0.45,
@@ -338,7 +369,7 @@ def main() -> None:
     )
     parser.add_argument("--output_dir", type=str, default="outputs/world_model/rollout_data")
     parser.add_argument("--num_episodes", type=int, default=60)
-    parser.add_argument("--max_steps", type=int, default=700)
+    parser.add_argument("--max_steps", type=int, default=1000)
     parser.add_argument("--noise_arm_std", type=float, default=0.015)
     parser.add_argument("--noise_grip_std", type=float, default=0.0008)
     parser.add_argument("--clean_ratio", type=float, default=0.45)

@@ -33,6 +33,43 @@ def _quat_wxyz_to_rotmat(quat: Tensor) -> Tensor:
     return torch.stack([row0, row1, row2], dim=-2)
 
 
+def quat_wxyz_to_z_axis(quat: Tensor) -> Tensor:
+    """Convert quaternion (w, x, y, z) of shape (..., 4) to world-frame body Z-axis unit vector (..., 3)."""
+    quat = quat / quat.norm(dim=-1, keepdim=True).clamp_min(1e-12)
+    w, x, y, z = quat.unbind(dim=-1)
+    zx = 2.0 * (x * z + w * y)
+    zy = 2.0 * (y * z - w * x)
+    zz = 1.0 - 2.0 * (x * x + y * y)
+    return torch.stack([zx, zy, zz], dim=-1)
+
+
+class _InwardGradClamp(torch.autograd.Function):
+    """Exact box clamp in forward; passes inward gradients at/beyond bounds (one-sided STE).
+
+    Solves zero-gradient dead zones when actions sit on ctrlrange limits (e.g. 96% of expert
+    gripper commands are at 0.0 or 0.0127), without letting outward gradients drift to infinity.
+    """
+
+    @staticmethod
+    def forward(ctx, x: Tensor, lo: Tensor, hi: Tensor) -> Tensor:
+        ctx.save_for_backward(x, lo, hi)
+        return torch.clamp(x, min=lo, max=hi)
+
+    @staticmethod
+    def backward(ctx, grad_output: Tensor) -> tuple[Tensor, None, None]:
+        x, lo, hi = ctx.saved_tensors
+        # Strictly inside (lo, hi): pass full gradient.
+        # At/below lo: pass only if grad < 0 (gradient descent increases x back into [lo, hi]).
+        # At/above hi: pass only if grad > 0 (gradient descent decreases x back into [lo, hi]).
+        pass_mask = (
+            ((x > lo) & (x < hi))
+            | ((x <= lo) & (grad_output < 0))
+            | ((x >= hi) & (grad_output > 0))
+        )
+        grad_x = torch.where(pass_mask, grad_output, torch.zeros_like(grad_output))
+        return grad_x, None, None
+
+
 def _axis_angle_to_rotmat(axis: Tensor, angle: Tensor) -> Tensor:
     """Rodrigues formula: unit axis (3,) and angle (...,) -> rotation matrix (..., 3, 3)."""
     axis = axis / axis.norm().clamp_min(1e-12)
@@ -182,10 +219,10 @@ class PotatoArmSeedDiffFK(nn.Module):
         return ee_pos, R
 
     def clamp_action(self, action: Tensor) -> Tensor:
-        """Differentiable-friendly soft/hard clamp to actuator ctrlrange."""
+        """Exact forward clamp to actuator ctrlrange with inward-gradient STE backward."""
         lo = self.ctrl_lo.to(device=action.device, dtype=action.dtype)
         hi = self.ctrl_hi.to(device=action.device, dtype=action.dtype)
-        return torch.clamp(action, min=lo, max=hi)
+        return _InwardGradClamp.apply(action, lo, hi)
 
 
 def verify_against_mujoco(xml_path: str | Path = DEFAULT_XML_PATH, n_samples: int = 500) -> tuple[float, float]:
